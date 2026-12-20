@@ -849,9 +849,27 @@ shares its network and runs a token (dashboard-managed) tunnel, so the hostname 
 - [ ] Build, push and deploy the image as above. Order doesn't matter against kevsrobots.com: the site hides the Liked tab and falls back to one like call per card if these endpoints aren't there yet.
 - [ ] Nothing to run by hand: startup creates `user_privacy`. Optional, for the faster "liked, newest first" index and the schema_version row, run `migrations/versions/021_add_user_privacy.sql` once from one Pi the same way as 020. Safe to run twice.
 
+## Automatic deploys (GHCR + Watchtower)
+
+Every merge to main builds `ghcr.io/kevinmcaleer/chatter:main` (amd64 and arm64) in
+`.github/workflows/publish-image.yml`. ClusteredPi `stacks/chatter/docker-compose.yml` runs that image with the
+Watchtower label, and the Watchtower in ClusteredPi `stacks/watchtower` on each node restarts Chatter on the new
+image within about five minutes. Migrations run from `docker-entrypoint.sh` on start, as before, so a migration that
+is not safe to run twice must still be handled by hand.
+
+First time on each node (once):
+
+- [ ] `cd ~/ClusteredPi && git pull`
+- [ ] `cd stacks/chatter && docker compose pull && docker compose up -d` (never `--remove-orphans`).
+- [ ] Start Watchtower once per node: see ClusteredPi `stacks/watchtower/README.md`.
+
+After that a deploy is just a merge. Roll back by setting `CHATTER_IMAGE=ghcr.io/kevinmcaleer/chatter:sha-<commit>`
+in `stacks/chatter/.env` and running `docker compose up -d`; clear it to follow main again. The older steps in this
+file that build and push to `192.168.2.1:5000` still work for a one-off test build.
+
 ## Feature usage tracking (feature_events)
 
-- [ ] Build, push and deploy the image as above. Startup creates `feature_events`.
+- [ ] Merging deploys it (Automatic deploys above). Startup creates `feature_events`.
 - [ ] Optional, for the `(app, occurred_at)` index and the schema_version row: run `migrations/versions/022_add_feature_events.sql` once from one Pi the same way as 020. Safe to run twice.
 - [ ] Check: `curl -X POST https://chatter.kevsrobots.com/analytics/events -d '{"events":[{"app":"learn","event":"deploy.check"}]}'` returns `{"stored":1}`. Delete that row afterwards if you like: `DELETE FROM feature_events WHERE event = 'deploy.check';`
 - [ ] Deploy Chatter before the apps start sending events; until then their calls fail quietly.

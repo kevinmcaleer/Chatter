@@ -1,0 +1,60 @@
+# Build and publish the Chatter image when a change merges to main.
+#
+# Production runs ghcr.io/kevinmcaleer/chatter:main from ClusteredPi
+# stacks/chatter/docker-compose.yml, and the Watchtower container on each node
+# (ClusteredPi stacks/watchtower) polls GHCR and restarts Chatter on the new
+# image, so a merge is live a few minutes after this job finishes. Migrations
+# run from docker-entrypoint.sh when the new container starts, as they do today.
+# See design/deployment_tasks.md ("Automatic deploys").
+name: Publish image
+
+on:
+  push:
+    branches: [main]
+  # A pull request that changes the build builds the image without publishing it.
+  pull_request:
+    paths:
+      - Dockerfile
+      - requirements.txt
+      - docker-entrypoint.sh
+      - .github/workflows/publish-image.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'main' }}-publish-image
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/kevinmcaleer/chatter
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # arm64 for the Raspberry Pi nodes, amd64 for anything else.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.IMAGE }}:main
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+          cache-from: type=gha,scope=chatter
+          cache-to: type=gha,mode=max,scope=chatter
