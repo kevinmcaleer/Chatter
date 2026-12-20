@@ -28,6 +28,26 @@ table user_privacy { // Migration 021: sharing choices; no row = defaults
   updated_at timestamp [default: `now()`]
 }
 
+table feature_events { // Migration 022: feature usage across the kevsrobots suite
+  id int [pk, increment]
+  occurred_at timestamp [not null, default: `now()`]
+  app varchar [not null] // learn, projects, bettercad, snakie
+  event varchar [not null] // e.g. project.created, code.run
+  user_id int // signed-in user, null when anonymous; set null when the account is deleted
+  visitor_id varchar // random id kept in the browser; no IP address is stored
+  session_id varchar
+  path varchar
+  props jsonb // small event details, under 2000 characters
+  internal boolean [not null, default: false] // sent from an address in excluded_ips
+
+  indexes {
+    occurred_at
+    (app, occurred_at)
+    user_id
+    visitor_id
+  }
+}
+
 table accountlog {
   id int [pk, increment]
   user_id int [not null]
@@ -256,6 +276,7 @@ Ref: commentlike.comment_id > comment.id [delete: cascade]
 Ref: commentlike.user_id > user.id [delete: cascade]
 Ref: project.author_id > user.id [delete: cascade]
 Ref: user_privacy.user_id - user.id [delete: cascade]
+Ref: feature_events.user_id > user.id [delete: set null]
 Ref: project.primary_image_id > project_image.id [delete: set null]
 Ref: project_tag.project_id > project.id [delete: cascade]
 Ref: project_step.project_id > project.id [delete: cascade]

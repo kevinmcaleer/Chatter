@@ -254,6 +254,18 @@ Every kevsrobots app (kevsrobots.com, Projects, BetterCAD, later Snakie) signs p
 - `POST /analytics/refresh-page-view-counts` - Refresh materialized view
 - `GET /analytics/most-viewed` - Get most viewed pages
 
+### Feature Usage Tracking (kevsrobots suite)
+**As a** site owner
+**I want to** see which parts of the suite people use (Learn, Projects, BetterCAD, Snakie)
+**So that** I can tell which features earn their keep and where to spend time
+
+**How it works:**
+- The apps send named events in small batches to `POST /analytics/events`, e.g. `projects / project.created`, `snakie / code.run`, `bettercad / export.stl`. The shared browser helper is `kr-track.js` in kevsrobots.com's suite package.
+- Each event is a row in `feature_events`: app, event, time, path, small `props`, the user id when signed in (cookie or bearer token, app tokens included) and a random `visitor_id` the browser keeps, so anonymous people can be counted without storing an IP address.
+- Events from an address in `excluded_ips` are stored with `internal = true` and left out of the summary unless asked for.
+- `GET /analytics/features` (admins) sums events, people and signed-in people per app, the top 10 events per app and people per app per day.
+- Deleting an account keeps that person's events but clears their user id (`ON DELETE SET NULL`).
+
 ### UI Components
 
 #### Like-Comment Component (`like-comment.html`)

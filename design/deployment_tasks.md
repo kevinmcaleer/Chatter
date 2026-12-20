@@ -848,3 +848,10 @@ shares its network and runs a token (dashboard-managed) tunnel, so the hostname 
 
 - [ ] Build, push and deploy the image as above. Order doesn't matter against kevsrobots.com: the site hides the Liked tab and falls back to one like call per card if these endpoints aren't there yet.
 - [ ] Nothing to run by hand: startup creates `user_privacy`. Optional, for the faster "liked, newest first" index and the schema_version row, run `migrations/versions/021_add_user_privacy.sql` once from one Pi the same way as 020. Safe to run twice.
+
+## Feature usage tracking (feature_events)
+
+- [ ] Build, push and deploy the image as above. Startup creates `feature_events`.
+- [ ] Optional, for the `(app, occurred_at)` index and the schema_version row: run `migrations/versions/022_add_feature_events.sql` once from one Pi the same way as 020. Safe to run twice.
+- [ ] Check: `curl -X POST https://chatter.kevsrobots.com/analytics/events -d '{"events":[{"app":"learn","event":"deploy.check"}]}'` returns `{"stored":1}`. Delete that row afterwards if you like: `DELETE FROM feature_events WHERE event = 'deploy.check';`
+- [ ] Deploy Chatter before the apps start sending events; until then their calls fail quietly.
