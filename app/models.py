@@ -1,4 +1,6 @@
 from sqlmodel import SQLModel, Field, Relationship
+from sqlalchemy import JSON, Column, ForeignKey, Integer
+from sqlalchemy.dialects.postgresql import JSONB
 from typing import Optional, List, TYPE_CHECKING
 from datetime import datetime
 
@@ -175,3 +177,21 @@ class PageView(SQLModel, table=True):
     ip_address: str = Field(index=True)  # Track IP for unique visitor counts
     viewed_at: datetime = Field(default_factory=datetime.utcnow, index=True)  # Track when page was viewed
     user_agent: Optional[str] = None  # Track browser/device information
+
+class FeatureEvent(SQLModel, table=True):
+    """One thing someone did in a kevsrobots app, such as opening BetterCAD or running code in Snakie."""
+    __tablename__ = "feature_events"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    occurred_at: datetime = Field(default_factory=datetime.utcnow, index=True)
+    app: str = Field(index=True)  # learn, projects, bettercad or snakie
+    event: str = Field(index=True)  # e.g. project.created, snakie.run
+    user_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True),
+    )
+    visitor_id: Optional[str] = Field(default=None, index=True)  # random id the browser keeps; no IP is stored
+    session_id: Optional[str] = None
+    path: Optional[str] = None
+    props: Optional[dict] = Field(default=None, sa_column=Column(JSON().with_variant(JSONB, "postgresql")))
+    internal: bool = Field(default=False)  # sent from an address in excluded_ips (Kev, the home network)

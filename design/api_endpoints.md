@@ -302,3 +302,12 @@ Under `/interact`. Used by the shared project card and the profile page on kevsr
 | GET | `/interact/users/{username}/liked` | `prefix` (e.g. `projects/`), `limit` (1-100, default 24), `offset`. URLs they liked, newest first. 403 unless they made their likes public or it is their own; 404 for an unknown or inactive user. |
 | GET | `/interact/me/privacy` | Sign-in required. `{"likes_public": bool}`. |
 | PUT | `/interact/me/privacy` | Sign-in required. Body `{"likes_public": bool}`: show or hide the Liked tab on your profile. |
+
+## Feature usage events (kevsrobots suite)
+
+Under `/analytics`. The suite apps (Learn, Projects, BetterCAD, Snakie) say what people did; Kev reads it back per app.
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| POST | `/analytics/events` | No sign-in needed. Body `{"visitor_id": "...", "session_id": "...", "events": [{"app": "snakie", "event": "code.run", "path": "/", "props": {...}}]}`, 1 to 25 events. `app` is one of `learn`, `projects`, `bettercad`, `snakie`; `event` is lowercase letters, digits and `_ . : -`, up to 64 characters; `props` is under 2000 characters of JSON. The body is read as JSON whatever its content type, so `navigator.sendBeacon` works. A signed-in cookie or bearer token (app tokens included) labels the events with the user. No IP address is stored; an address in `excluded_ips` marks the events `internal`. Returns 202 `{"stored": n}`, or 422. |
+| GET | `/analytics/features` | Admins only. `days` (1-365, default 30), `include_internal` (default false). Returns `{"days", "since", "apps": [{"app", "events", "people", "signed_in", "top_events": [{"event", "count", "people"}]}], "daily": [{"date", "app", "people"}]}`. `people` counts signed-in users plus anonymous browsers. |

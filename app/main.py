@@ -10,6 +10,7 @@ from .likes_comments import router as lc_router
 from .social import router as social_router
 from .accounts import router as accounts_router
 from .page_views import router as page_views_router
+from .feature_events import router as feature_events_router
 from .profile import router as profile_router
 from .projects import router as projects_router
 from .oauth import router as oauth_router, seed_clients
@@ -66,6 +67,7 @@ app.add_middleware(
         "http://0.0.0.0:4000",
         "http://local.kevsrobots.com:4000",
         "https://app.snakie.org",  # Snakie web: Sign in with kevsrobots token calls (#80)
+        "https://bettercad.kevsrobots.com",  # BetterCAD: feature usage events
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -79,6 +81,7 @@ app.include_router(social_router, prefix="/interact")
 app.include_router(auth_router)
 app.include_router(accounts_router, prefix="/accounts")
 app.include_router(page_views_router, prefix="/analytics")
+app.include_router(feature_events_router, prefix="/analytics")
 app.include_router(profile_router)
 app.include_router(projects_router, prefix="/api")
 app.include_router(oauth_router)

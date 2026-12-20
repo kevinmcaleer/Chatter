@@ -866,3 +866,10 @@ First time on each node (once):
 After that a deploy is just a merge. Roll back by setting `CHATTER_IMAGE=ghcr.io/kevinmcaleer/chatter:sha-<commit>`
 in `stacks/chatter/.env` and running `docker compose up -d`; clear it to follow main again. The older steps in this
 file that build and push to `192.168.2.1:5000` still work for a one-off test build.
+
+## Feature usage tracking (feature_events)
+
+- [ ] Merging deploys it (Automatic deploys above). Startup creates `feature_events`.
+- [ ] Optional, for the `(app, occurred_at)` index and the schema_version row: run `migrations/versions/022_add_feature_events.sql` once from one Pi the same way as 020. Safe to run twice.
+- [ ] Check: `curl -X POST https://chatter.kevsrobots.com/analytics/events -d '{"events":[{"app":"learn","event":"deploy.check"}]}'` returns `{"stored":1}`. Delete that row afterwards if you like: `DELETE FROM feature_events WHERE event = 'deploy.check';`
+- [ ] Deploy Chatter before the apps start sending events; until then their calls fail quietly.

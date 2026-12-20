@@ -1,6 +1,7 @@
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
+import json
 import re
 
 class UserCreate(BaseModel):
@@ -177,3 +178,50 @@ class PageViewTimeline(BaseModel):
     period: str  # 'weekly', 'monthly', or 'annual'
     data: list[PageViewTimelineDataPoint]
     total_views: int
+
+
+class FeatureEventIn(BaseModel):
+    app: Literal["learn", "projects", "bettercad", "snakie"]
+    event: str = Field(pattern=r"^[a-z0-9][a-z0-9_.:-]{0,63}$")
+    path: Optional[str] = Field(default=None, max_length=300)
+    props: Optional[dict] = None
+
+    @field_validator("props")
+    @classmethod
+    def props_stay_small(cls, props: Optional[dict]) -> Optional[dict]:
+        if props is not None and len(json.dumps(props)) > 2000:
+            raise ValueError("props must be under 2000 characters of JSON")
+        return props
+
+
+class FeatureEventBatch(BaseModel):
+    visitor_id: Optional[str] = Field(default=None, max_length=64)
+    session_id: Optional[str] = Field(default=None, max_length=64)
+    events: list[FeatureEventIn] = Field(min_length=1, max_length=25)
+
+
+class FeatureEventCount(BaseModel):
+    event: str
+    count: int
+    people: int
+
+
+class FeatureAppUsage(BaseModel):
+    app: str
+    events: int
+    people: int  # distinct signed-in users plus distinct anonymous visitors
+    signed_in: int
+    top_events: list[FeatureEventCount]
+
+
+class FeatureDailyPoint(BaseModel):
+    date: str
+    app: str
+    people: int
+
+
+class FeatureUsageSummary(BaseModel):
+    days: int
+    since: datetime
+    apps: list[FeatureAppUsage]
+    daily: list[FeatureDailyPoint]
