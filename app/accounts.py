@@ -5,6 +5,7 @@ from .schemas import UserCreate, UserRead, UserUpdate, PasswordReset, AdminPassw
 from .database import get_session
 from .utils import hash_password, verify_password
 from .auth import get_current_user
+from .github_link import disconnect as disconnect_github
 from datetime import datetime
 from typing import Optional
 from slowapi import Limiter
@@ -244,6 +245,8 @@ async def delete_account(
         changed_by=current_user.id,
         request=request
     )
+
+    disconnect_github(session, current_user)
 
     # Delete user
     session.delete(current_user)

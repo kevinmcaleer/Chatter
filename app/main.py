@@ -14,6 +14,7 @@ from .feature_events import router as feature_events_router
 from .profile import router as profile_router
 from .projects import router as projects_router
 from .oauth import router as oauth_router, seed_clients
+from .github_link import router as github_router
 from .session_renewal import SlidingSessionMiddleware
 from dotenv import load_dotenv
 import os
@@ -85,6 +86,7 @@ app.include_router(feature_events_router, prefix="/analytics")
 app.include_router(profile_router)
 app.include_router(projects_router, prefix="/api")
 app.include_router(oauth_router)
+app.include_router(github_router)
 
 @app.on_event("startup")
 def on_startup():

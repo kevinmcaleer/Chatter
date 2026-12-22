@@ -873,3 +873,18 @@ file that build and push to `192.168.2.1:5000` still work for a one-off test bui
 - [ ] Optional, for the `(app, occurred_at)` index and the schema_version row: run `migrations/versions/022_add_feature_events.sql` once from one Pi the same way as 020. Safe to run twice.
 - [ ] Check: `curl -X POST https://chatter.kevsrobots.com/analytics/events -d '{"events":[{"app":"learn","event":"deploy.check"}]}'` returns `{"stored":1}`. Delete that row afterwards if you like: `DELETE FROM feature_events WHERE event = 'deploy.check';`
 - [ ] Deploy Chatter before the apps start sending events; until then their calls fail quietly.
+
+## Connect GitHub (github_links)
+
+Merging deploys the code, but the feature stays off until these are done. Nothing changes for anyone before then.
+
+- [ ] On GitHub, open the Snakie OAuth app (Settings > Developer settings > OAuth Apps) and add the callback URL `https://accounts.kevsrobots.com/github/callback`. Keep the app.snakie.org one.
+- [ ] Generate a client secret there for this server.
+- [ ] Make an encryption key: `python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"`
+- [ ] In `stacks/chatter/.env` on every node, add the same two lines, then `docker compose up -d`:
+      `GITHUB_CLIENT_SECRET=...` and `GITHUB_LINK_KEY=...`
+- [ ] Keep a copy of `GITHUB_LINK_KEY` somewhere safe, away from the database backups. If it is lost, people just have to connect GitHub again.
+- [ ] Optional, for the schema_version row: run `migrations/versions/023_add_github_links.sql` once from one Pi the same way as 020. Safe to run twice.
+- [ ] Check: `curl https://accounts.kevsrobots.com/github/available` returns `{"available":true}` on every node.
+
+To change the key, put the new one first: `GITHUB_LINK_KEY=new,old`. To switch the feature off, empty either setting.

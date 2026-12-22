@@ -12,6 +12,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from sqlmodel.pool import StaticPool
 
 from app.database import get_session
+from app.github_link import GitHubLink
 from app.main import app
 from app.models import Comment, Like, User
 from app.oauth import (
@@ -29,7 +30,7 @@ from app.utils import create_access_token, decode_access_token, hash_password
 WEB = "https://app.snakie.org/auth/callback"
 DESKTOP = "http://127.0.0.1:53682/callback"
 TABLES = [User.__table__, Like.__table__, Comment.__table__, OAuthClient.__table__, OAuthCode.__table__, OAuthGrant.__table__,
-          OAuthRefreshToken.__table__]
+          OAuthRefreshToken.__table__, GitHubLink.__table__]
 
 
 @pytest.fixture(name="session")

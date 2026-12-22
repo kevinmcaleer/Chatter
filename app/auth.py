@@ -288,6 +288,9 @@ def change_password_api(
 @router.delete("/api/me")
 def delete_account_api(current_user: User = Depends(get_current_user), session: Session = Depends(get_session)):
     """Delete current user's account"""
+    from .github_link import disconnect  # imported here: it imports this module
+
+    disconnect(session, current_user)
     session.delete(current_user)
     session.commit()
 
@@ -694,7 +697,8 @@ def account_page(request: Request, session: Session = Depends(get_session), user
 
     comments = session.exec(select(Comment).where(Comment.user_id == user.id)).all()
 
-    from .oauth import connected_apps  # imported here: app/oauth.py imports this module
+    from .github_link import describe, get_link  # imported here: these modules import this one
+    from .oauth import connected_apps
 
     return templates.TemplateResponse("account.html", {
         "request": request,
@@ -702,6 +706,7 @@ def account_page(request: Request, session: Session = Depends(get_session), user
         "like_count": like_count,
         "comments": comments,
         "connected_apps": connected_apps(session, user),
+        "github": describe(get_link(session, user)),
     })
 
 @router.post("/account/update")
@@ -799,6 +804,10 @@ def delete_account(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user)
 ):
+    from .github_link import disconnect  # imported here: it imports this module
+
+    disconnect(session, user)
+
     # delete related likes and comments first (to avoid FK constraint)
 
     likes = session.exec(select(Like).where(Like.user_id == user.id)).all()

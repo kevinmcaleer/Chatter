@@ -911,3 +911,14 @@ kevsrobots.com shows the same project card everywhere (homepage showcase, profil
 - **user_privacy table** (migration 021): one row per user who changed a default. It is a separate table, not a column on `users`, so a new image works before the migration runs (startup `create_all` makes it).
 
 Follows are not in Chatter: they live in kevsrobots.com's projects-api (`/api/users/{username}/follow`), keyed by Chatter username.
+
+---
+
+# One sign-in for kevsrobots and GitHub
+
+People connect GitHub once to their kevsrobots account. Snakie, signed in with kevsrobots, then sends code to GitHub without a second sign-in, on any computer.
+
+- **github_links table** (migration 023): one GitHub account per kevsrobots account, tokens encrypted with a key kept outside the database.
+- **Short-lived tokens for apps**: Snakie gets GitHub's 8-hour token through the new `github` scope. The refresh token never leaves Chatter.
+- **Private by default**: the GitHub account shows on a public profile only when its owner turns that on.
+- **Never matched by email**: a connection is only made in a browser signed in to both accounts.
