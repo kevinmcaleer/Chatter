@@ -28,6 +28,19 @@ table user_privacy { // Migration 021: sharing choices; no row = defaults
   updated_at timestamp [default: `now()`]
 }
 
+table github_links { // Migration 023: the GitHub account connected to a kevsrobots account
+  user_id int [pk] // one per user
+  github_id bigint [not null, unique] // and one kevsrobots account per GitHub account
+  login varchar(100) [not null]
+  access_token_enc varchar [not null] // encrypted with GITHUB_LINK_KEY
+  refresh_token_enc varchar // encrypted; never sent to an app
+  access_expires_at timestamp
+  refreshed_at timestamp [not null, default: `now()`]
+  show_on_profile boolean [not null, default: false]
+  created_at timestamp [not null, default: `now()`]
+  last_used_at timestamp
+}
+
 table feature_events { // Migration 022: feature usage across the kevsrobots suite
   id int [pk, increment]
   occurred_at timestamp [not null, default: `now()`]
@@ -276,6 +289,7 @@ Ref: commentlike.comment_id > comment.id [delete: cascade]
 Ref: commentlike.user_id > user.id [delete: cascade]
 Ref: project.author_id > user.id [delete: cascade]
 Ref: user_privacy.user_id - user.id [delete: cascade]
+Ref: github_links.user_id - user.id [delete: cascade]
 Ref: feature_events.user_id > user.id [delete: set null]
 Ref: project.primary_image_id > project_image.id [delete: set null]
 Ref: project_tag.project_id > project.id [delete: cascade]

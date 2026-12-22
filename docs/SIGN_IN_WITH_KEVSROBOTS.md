@@ -19,7 +19,7 @@ startup if missing), or insert a row into `oauth_clients`:
 | `client_id`     | `snakie`                                                          |
 | `name`          | `Snakie` (shown on the consent page and in Connected apps)        |
 | `redirect_uris` | `https://app.snakie.org/auth/callback http://127.0.0.1/callback` |
-| `scopes`        | `profile projects:read projects:write`                            |
+| `scopes`        | `profile projects:read projects:write github`                     |
 
 Redirect URIs must match exactly. The one exception is a loopback entry (`http://127.0.0.1/…` or `http://[::1]/…`),
 which allows that path on any port, so a desktop app can listen on whatever port is free.
@@ -33,8 +33,16 @@ To show the "Continue to …" chip on the sign-in page, add the client to `CLIEN
 | `profile`        | See your name and profile picture (`/oauth/userinfo`) |
 | `projects:read`  | See your kevsrobots projects, so you can pick one     |
 | `projects:write` | Add wiring diagrams and parts lists to your projects  |
+| `github`         | Get a GitHub token for the account you connected      |
 
-No scope touches code: code stays on GitHub. Ask only for what the action needs.
+No scope puts code on kevsrobots: code stays on GitHub. Ask only for what the action needs.
+
+### GitHub
+
+Someone connects GitHub once, on their account page or on the way through sign-in (add `connect_github=1` to the
+authorize URL). With the `github` scope an app then calls `POST /github/token` with its app token and gets a GitHub
+token that lasts up to 8 hours; ask again when it runs out, or with `rejected=true` if GitHub answers `401`. Keep it in
+memory only. `404` means GitHub isn't connected. Check `GET /github/available` before offering any of this.
 
 ## 3. Send the person to sign in
 
@@ -103,7 +111,7 @@ Chatter route (account, password, likes, comments) answers `403 App tokens can't
 change someone's account. A missing scope answers `403` with
 `WWW-Authenticate: Bearer error="insufficient_scope", scope="…"`. A disconnected app answers `401`.
 
-`GET /oauth/userinfo` (scope `profile`) returns `username`, `name`, `picture` and `profile_url`.
+`GET /oauth/userinfo` (scope `profile`) returns `username`, `name`, `picture`, `profile_url` and `github`.
 
 Services that verify Chatter JWTs themselves (the projects API in kevsrobots.com `stacks/projects-api`) should
 check the `scope` claim whenever `client_id` is present, and treat tokens without `client_id` as full sign-ins.

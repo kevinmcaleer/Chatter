@@ -285,12 +285,30 @@ For apps outside `.kevsrobots.com` (Snakie web and desktop). No `/accounts` pref
 | POST | `/oauth/authorize` | Consent form: `consent` (signed request, 10 minutes) and `decision` (`allow` or `cancel`). Cookie sign-in required. |
 | POST | `/oauth/token` | Form body. `grant_type=authorization_code` (`client_id`, `code`, `code_verifier`, `redirect_uri`) or `grant_type=refresh_token` (`client_id`, `refresh_token`). Returns `access_token` (1 hour JWT with `client_id`, `scope`, `gid`), `token_type`, `expires_in`, `refresh_token` (90 days, rotated on use), `scope`. Errors: 400 `invalid_request` / `invalid_grant` / `unsupported_grant_type`, 401 `invalid_client`. |
 | POST | `/oauth/revoke` | Form body `token` (refresh or access), optional `client_id`. Disconnects that sign-in. Always 200. |
-| GET | `/oauth/userinfo` | Scope `profile`. `username`, `name`, `picture`, `profile_url`. |
+| GET | `/oauth/userinfo` | Scope `profile`. `username`, `name`, `picture`, `profile_url`, and `github` (the connected GitHub login, or null; needs the `github` scope). |
 | POST | `/account/connected-apps/disconnect` | Account page form, `client_id`. Disconnects every sign-in of that app. |
 
 App tokens are refused (403) by every route that uses `get_current_user`; only routes using `require_scope(...)` accept them.
 
 ---
+
+## Connect GitHub (app/github_link.py)
+
+One GitHub account per kevsrobots account. Off (`{"available": false}`) until `GITHUB_CLIENT_SECRET` and `GITHUB_LINK_KEY` are set. No `/accounts` prefix.
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| GET | `/github/available` | Public. `{"available": bool}`. |
+| GET | `/github/connect` | Browser. Signs the person in if needed, then sends them to GitHub. `return_to` (relative or a kevsrobots.com address), `pick=1` to choose another GitHub account. |
+| GET | `/github/callback` | Browser, from GitHub. Goes back to `return_to` with `github=` `connected`, `cancelled`, `taken` (that GitHub account belongs to another kevsrobots account), `failed`, `expired` or `unavailable`. |
+| GET | `/api/me/github` | Sign-in required. `available`, `connected` and, when connected, `login`, `avatar`, `connected_at`, `last_used_at`, `show_on_profile`. |
+| PATCH | `/api/me/github` | Sign-in required. Body `{"show_on_profile": bool}`. 404 when not connected. |
+| DELETE | `/api/me/github` | Sign-in required. Forgets the connection and ends the app's approval on GitHub. |
+| POST | `/account/github/disconnect` | The same, from the account page form. |
+| GET | `/github/profile/{username}` | Public. `{"login", "url"}`, both null unless the owner chose to show it. |
+| POST | `/github/token` | App tokens with scope `github` only (cookies get 403). Form `rejected=true` when GitHub turned the last token down. Returns `access_token` (up to 8 hours), `expires_in`, `login`. 404 when not connected, 503 when GitHub can't be reached. |
+
+`/oauth/authorize?connect_github=1` (with the `github` scope) connects GitHub on the way through when it isn't yet. If that doesn't work the app gets `error=access_denied`, `github_taken` or `github_failed`.
 
 ## Project cards and public profiles (kevsrobots showcase)
 

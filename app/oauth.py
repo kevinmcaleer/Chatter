@@ -27,6 +27,7 @@ from sqlmodel import Session, select
 
 from .auth import get_current_user, get_optional_user, get_template_context, is_session_token, templates
 from .database import get_session
+from . import github_link
 from .models import User
 from .oauth_models import OAuthClient, OAuthCode, OAuthGrant, OAuthRefreshToken
 from .profile import get_profile_picture_url
@@ -45,6 +46,7 @@ SCOPES = {
     "profile": "See your name and profile picture",
     "projects:read": "See your kevsrobots projects, so you can pick one",
     "projects:write": "Add wiring diagrams and parts lists to your projects",
+    "github": "Use your GitHub account, once you connect it, to send and share your work",
 }
 
 # Seeded at startup if missing. Kev adds or changes clients here (or in the oauth_clients table).
@@ -53,7 +55,7 @@ DEFAULT_CLIENTS = [
         "client_id": "snakie",
         "name": "Snakie",
         "redirect_uris": "https://app.snakie.org/auth/callback http://127.0.0.1/callback",
-        "scopes": "profile projects:read projects:write",
+        "scopes": "profile projects:read projects:write github",
     },
 ]
 
@@ -62,10 +64,17 @@ PKCE_VALUE = re.compile(r"^[A-Za-z0-9\-._~]{43,128}$")  # RFC 7636 section 4.1: 
 
 
 def seed_clients(session: Session) -> None:
-    """Add any DEFAULT_CLIENTS that aren't in the table yet. Existing rows are left alone."""
+    """Add any DEFAULT_CLIENTS that aren't in the table yet, and give existing rows scopes added here since.
+    Names, redirect URIs and extra scopes on existing rows are left alone."""
     for client in DEFAULT_CLIENTS:
-        if not session.exec(select(OAuthClient).where(OAuthClient.client_id == client["client_id"])).first():
+        row = session.exec(select(OAuthClient).where(OAuthClient.client_id == client["client_id"])).first()
+        if not row:
             session.add(OAuthClient(**client))
+            continue
+        missing = [item for item in client["scopes"].split() if item not in row.scopes.split()]
+        if missing:
+            row.scopes = " ".join([row.scopes, *missing])
+            session.add(row)
     session.commit()
 
 
@@ -232,6 +241,21 @@ def require_scope(scope: str):
     return dependency
 
 
+def scope_wording(session: Session, user: User, scope: str) -> str:
+    """The consent page's line for a scope, naming the GitHub account when one is connected."""
+    link = github_link.get_link(session, user) if scope == "github" else None
+    return f"Use your connected GitHub account ({link.login}) to send and share your work" if link else SCOPES[scope]
+
+
+# What to tell the app when connecting GitHub on the way through didn't work (?github=… from /github/callback).
+GITHUB_FAILURES = {
+    "cancelled": ("access_denied", "You cancelled connecting GitHub"),
+    "taken": ("github_taken", "That GitHub account is already connected to another kevsrobots account. "
+                              "Sign in to GitHub as someone else, or use that kevsrobots account."),
+    "failed": ("github_failed", "GitHub didn't finish connecting. Try again in a moment."),
+}
+
+
 def error_page(request: Request, message: str):
     context = get_template_context(request, message=message)
     return templates.TemplateResponse("oauth_error.html", context, status_code=400)
@@ -247,9 +271,12 @@ def authorize(
     state: Optional[str] = None,
     code_challenge: Optional[str] = None,
     code_challenge_method: Optional[str] = None,
+    connect_github: bool = False,
+    github: Optional[str] = None,
     session: Session = Depends(get_session),
     user: Optional[User] = Depends(get_optional_user),
 ):
+    """Sign an app in. connect_github=1 (with the github scope) also connects GitHub on the way, if it isn't yet."""
     moved = redirect_to_accounts(request)
     if moved:
         return moved
@@ -278,6 +305,13 @@ def authorize(
         return RedirectResponse("/login?" + urlencode({"return_to": f"{request.url.path}?{request.url.query}"}),
                                 status_code=303)
 
+    if connect_github and "github" in scopes and not github_link.get_link(session, user):
+        if github in GITHUB_FAILURES:
+            return fail(*GITHUB_FAILURES[github])
+        if github_link.is_available() and not github:
+            here = f"{request.url.path}?{request.url.query}"
+            return RedirectResponse("/github/connect?" + urlencode({"return_to": here}), status_code=303)
+
     if active_grant_covering(session, user, client.client_id, scopes):
         return issue_code(session, client, user, scopes, code_challenge, redirect_uri, state)
 
@@ -297,7 +331,7 @@ def authorize(
         request,
         client=client,
         user=user,
-        scopes=[(item, SCOPES[item]) for item in scopes],
+        scopes=[(item, scope_wording(session, user, item)) for item in scopes],
         consent=consent,
         continue_app=CLIENT_APPS.get(client.client_id),
         switch_account="/logout?" + urlencode({"return_to": f"{request.url.path}?{request.url.query}"}),
@@ -425,15 +459,43 @@ def revoke(
 
 
 @router.get("/oauth/userinfo")
-def userinfo(request: Request, user: User = Depends(require_scope("profile"))):
-    """Name and picture for the suite bar in an app."""
+def userinfo(
+    request: Request,
+    token_header: Optional[str] = Header(default=None, alias="Authorization"),
+    session: Session = Depends(get_session),
+    user: User = Depends(require_scope("profile")),
+):
+    """Name and picture for the suite bar in an app, and the connected GitHub account if the app may use it."""
     picture = get_profile_picture_url(user.profile_picture)
+    link = github_link.get_link(session, user) if "github" in app_token_scopes(token_header) else None
     return {
         "username": user.username,
         "name": f"{user.firstname} {user.lastname}".strip(),
         "picture": str(request.base_url).rstrip("/") + picture if picture else None,
         "profile_url": f"https://www.kevsrobots.com/profile/{user.username}",
+        "github": link.login if link else None,
     }
+
+
+def app_token_scopes(token_header: Optional[str]) -> list:
+    """The scopes of an app token in an Authorization header; none for a cookie or a normal sign-in token."""
+    token = token_header[7:] if token_header and token_header.startswith("Bearer ") else ""
+    payload = decode_access_token(token) if token else None
+    return str(payload.get("scope", "")).split() if payload and "client_id" in payload else []
+
+
+@router.post("/github/token")
+def github_token(
+    rejected: bool = Form(False),
+    token_header: Optional[str] = Header(default=None, alias="Authorization"),
+    session: Session = Depends(get_session),
+    user: User = Depends(require_scope("github")),
+):
+    """An 8-hour GitHub token for an app the person allowed. rejected=true: GitHub turned the last one down.
+    App tokens only: a page on kevsrobots.com, signed in by cookie, never gets to hold someone's GitHub key."""
+    if "github" not in app_token_scopes(token_header):
+        raise HTTPException(status_code=403, detail="Only an app you signed in to can ask for this")
+    return github_link.token_response(session, user, rejected)
 
 
 def connected_apps(session: Session, user: User) -> list:
