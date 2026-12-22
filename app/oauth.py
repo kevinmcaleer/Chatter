@@ -46,7 +46,7 @@ SCOPES = {
     "profile": "See your name and profile picture",
     "projects:read": "See your kevsrobots projects, so you can pick one",
     "projects:write": "Add wiring diagrams and parts lists to your projects",
-    "github": "Use your GitHub account, once you connect it, when you press Send or Share",
+    "github": "Use your GitHub account, once you connect it, to send and share your work",
 }
 
 # Seeded at startup if missing. Kev adds or changes clients here (or in the oauth_clients table).
@@ -244,7 +244,7 @@ def require_scope(scope: str):
 def scope_wording(session: Session, user: User, scope: str) -> str:
     """The consent page's line for a scope, naming the GitHub account when one is connected."""
     link = github_link.get_link(session, user) if scope == "github" else None
-    return f"Use your connected GitHub account ({link.login}) when you press Send or Share" if link else SCOPES[scope]
+    return f"Use your connected GitHub account ({link.login}) to send and share your work" if link else SCOPES[scope]
 
 
 # What to tell the app when connecting GitHub on the way through didn't work (?github=… from /github/callback).
